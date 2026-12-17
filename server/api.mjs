@@ -1,11 +1,10 @@
 import { createServer } from 'node:http';
 import { GoogleGenAI } from '@google/genai';
+import { createRateLimiter } from './rate-limit.mjs';
 
 const PORT = Number(process.env.API_PORT || 8788);
 const API_KEY = process.env.GEMINI_API_KEY;
-const WINDOW_MS = 60_000;
-const MAX_REQUESTS = 20;
-const requestCounts = new Map();
+const limited = createRateLimiter();
 const SYSTEM_INSTRUCTION = [
   'You are a helpful guide to theatre and cinema culture in Karnataka, India.',
   'Provide useful background on venues, theatre history and cultural events.',
@@ -21,17 +20,6 @@ function send(response, status, payload) {
     'X-Content-Type-Options': 'nosniff',
   });
   response.end(JSON.stringify(payload));
-}
-
-function limited(ip) {
-  const now = Date.now();
-  const entry = requestCounts.get(ip);
-  if (!entry || now - entry.startedAt >= WINDOW_MS) {
-    requestCounts.set(ip, { startedAt: now, count: 1 });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > MAX_REQUESTS;
 }
 
 async function readJson(request) {
